@@ -1,3 +1,12 @@
+# Build output and dependencies
+node_modules/
+dist/
+.angular/
+target/
+out-tsc/
+.gitstatus.txt
+.ignore.txt
+
 # Local development logs written by scripts\start-all.cmd
 .logs/
 *.log

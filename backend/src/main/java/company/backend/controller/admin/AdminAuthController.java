@@ -1,7 +1,5 @@
 package company.backend.controller.admin;
 
-import java.util.Optional;
-
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -10,7 +8,6 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -43,8 +40,6 @@ import jakarta.validation.Valid;
 @RequestMapping(path = "/api/admin/auth", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AdminAuthController {
 
-	private static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
-
 	private final AuthService authService;
 	private final ActivityLogService activityLogService;
 	private final SecurityContextRepository securityContextRepository;
@@ -56,13 +51,18 @@ public class AdminAuthController {
 		this.securityContextRepository = securityContextRepository;
 	}
 
+	/**
+	 * The throttling key is the container-resolved client address, never the
+	 * caller-supplied {@code X-Forwarded-For}, which an attacker could rotate to
+	 * dodge the limit. See {@code server.forward-headers-strategy} in
+	 * application-prod.properties for running behind a reverse proxy.
+	 */
 	@PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public LoginResponse login(@Valid @RequestBody LoginRequest request,
-			@RequestHeader(value = FORWARDED_FOR_HEADER, required = false) String forwardedFor,
 			HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
 
 		AdminSession session = this.authService.authenticate(request.identifier(), request.password(),
-				resolveClientId(forwardedFor, httpRequest));
+				httpRequest.getRemoteAddr());
 
 		/*
 		 * The AuthenticationManager has already placed the context in the
@@ -129,14 +129,4 @@ public class AdminAuthController {
 		return principal.getId();
 	}
 
-	/**
-	 * Best effort caller identifier for throttling. The forwarded header is
-	 * only trusted behind a reverse proxy, which is the intended deployment.
-	 */
-	private String resolveClientId(String forwardedFor, HttpServletRequest httpRequest) {
-		return Optional.ofNullable(forwardedFor)
-			.map(value -> value.split(",")[0].trim())
-			.filter(value -> !value.isEmpty())
-			.orElseGet(httpRequest::getRemoteAddr);
-	}
 }

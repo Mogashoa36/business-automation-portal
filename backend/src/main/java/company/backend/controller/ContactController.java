@@ -1,13 +1,10 @@
 package company.backend.controller;
 
-import java.util.Optional;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,32 +24,24 @@ import jakarta.validation.Valid;
 @RequestMapping(path = "/api/contact", produces = MediaType.APPLICATION_JSON_VALUE)
 public class ContactController {
 
-	private static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
-
 	private final ContactMessageService contactMessageService;
 
 	public ContactController(ContactMessageService contactMessageService) {
 		this.contactMessageService = contactMessageService;
 	}
 
+	/**
+	 * The rate-limit key is the client address as seen by the servlet container.
+	 * {@code X-Forwarded-For} is deliberately not read here: any caller can set it,
+	 * so trusting it would let one client rotate fake addresses past the limit.
+	 * Behind a reverse proxy, {@code server.forward-headers-strategy=native} makes
+	 * Tomcat replace the remote address with the forwarded one only when the
+	 * request arrives from a trusted internal proxy address.
+	 */
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<ContactMessageResponse> submit(@Valid @RequestBody ContactMessageRequest request,
-			@RequestHeader(value = FORWARDED_FOR_HEADER, required = false) String forwardedFor,
 			HttpServletRequest httpRequest) {
-		ContactMessageResponse receipt = this.contactMessageService.submit(request,
-				resolveClientId(forwardedFor, httpRequest));
+		ContactMessageResponse receipt = this.contactMessageService.submit(request, httpRequest.getRemoteAddr());
 		return ResponseEntity.status(HttpStatus.CREATED).body(receipt);
-	}
-
-	/**
-	 * Best effort client identifier used for rate limiting. The forwarded header
-	 * is only trusted when the application runs behind a reverse proxy that sets
-	 * it, which is the deployment this API is designed for.
-	 */
-	private String resolveClientId(String forwardedFor, HttpServletRequest httpRequest) {
-		return Optional.ofNullable(forwardedFor)
-				.map(value -> value.split(",")[0].trim())
-				.filter(value -> !value.isEmpty())
-				.orElseGet(httpRequest::getRemoteAddr);
 	}
 }

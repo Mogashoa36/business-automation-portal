@@ -365,6 +365,24 @@ approval workflow, not a live system.
 ### Quick start (Windows)
 
 ```bat
+run-dev.ps1               :: starts the backend and the frontend in two windows
+scripts\stop-all.cmd      :: stops both again
+```
+
+`run-dev.ps1` resolves the project root from its own location, so it can be run
+from any directory. It checks that `java`, `node` and `npm` are on `PATH` and
+that the backend/frontend folders and the Maven wrapper exist, then opens the
+backend on <http://localhost:8080/api> and the frontend on
+<http://localhost:4200> in two titled windows. Global Maven is **not** required
+— the project ships its own wrapper (`backend\mvnw.cmd`). The backend uses an
+embedded H2 database, so there is nothing to set up. The first backend start can
+take around 90 seconds while Maven compiles and Spring Boot boots.
+
+Stop both services with `scripts\stop-all.cmd` (or just close the two windows).
+
+To start everything in the background with logs instead of two live windows:
+
+```bat
 scripts\start-all.cmd     :: starts the backend and the frontend, logs to .logs\
 scripts\stop-all.cmd      :: stops both again
 ```
@@ -406,6 +424,13 @@ there is nothing to set up. To use PostgreSQL, export:
 ```bash
 ./mvnw.cmd spring-boot:run
 ```
+
+For a real deployment set `SPRING_PROFILES_ACTIVE=prod` together with the PostgreSQL variables
+above. The `prod` profile (`application-prod.properties`) switches to `ddl-auto=validate`, turns
+off sample seeding and the H2 console, marks the session cookie `Secure`, and trusts
+`X-Forwarded-For` only from the reverse proxy (`server.forward-headers-strategy=native`). The
+contact form and admin sign-in rate limits key on that resolved client address, never on a raw
+client-supplied header.
 
 ### Frontend
 
